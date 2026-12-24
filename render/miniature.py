@@ -323,7 +323,10 @@ def source():
 if 'SHARD' in os.environ:
     index=int(os.environ['SHARD'])
     count=int(os.environ['SHARDS'])
-    work=schedule()[index::count]
+    plan=schedule()
+    if os.environ.get("RECOVER_FIRST")=="true":
+        plan=plan[0::16]
+    work=plan[index::count]
     print('Render plan',work,flush=True)
     for f,w,samples in work: frame(f,w,samples)
     if index==0: source()
