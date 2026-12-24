@@ -1,10 +1,9 @@
 """Miniature lights. Procedural Cycles studio and animation. Run with Blender or bpy."""
-import os, math, random, sys
-from math import cos, sin, pi, sqrt, tau
+import os, math, random
+from math import cos, sin, pi, tau
 from pathlib import Path
 import bpy
 from mathutils import Vector
-from bpy_extras.object_utils import world_to_camera_view
 import json
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -144,7 +143,6 @@ light('AREA',(4.5,1,4),650,.86,(.47,.82,1),(0,0,2),5)
 light('AREA',(-1,3.4,5.4),440,3,(1,.68,.33),(0,0,1),2)
 light('AREA',(2.3,-4,3.9),96,.26,(1,.91,.75),(0,0,1.8),4.8)
 spindle('Counter',None,plinth,[(-.35,14),(0,14),(0,.0001)])
-rotors=[]
 bulbs=[]
 step=1.48
 for i in range(-4,5):
@@ -290,4 +288,43 @@ def frame(f,w,samples):
 
 if os.environ.get('PROOF'):
     for f in map(int,os.environ['PROOF'].split(',')): frame(f,int(os.getenv('W','360')),int(os.getenv('S','6')))
+
+
+# Held compositions are rendered oversize for the finishing lens moves.
+# The reverse insert shares its full 3D motion with the extraction.
+def schedule():
+    held={a[0] for i,a in enumerate(shots) if i not in (2,4,18)}
+    held.update([1243,1246,1371])
+    orbit=set()
+    for index,stride in ((5,6),(10,6),(12,6),(15,5)):
+        last=shots[index+1][0]-1
+        orbit.update(range(shots[index][0],last,stride))
+        orbit.add(last)
+    travel=set(range(232,282,2))|{281}|set(range(1522,1577,2))
+    return sorted((f,1080 if f in held-orbit else 810,11 if f in held-orbit else 6)
+                  for f in held|orbit|travel)
+
+def source():
+    change={0,231,282,370,418,1241,1242,1245,1246,1370,1371,1521,1577,1592,1636,1799}
+    for k,s in enumerate(shots):
+        change.add(s[0])
+        if k: change.add(s[0]-1)
+    for f in sorted(change|{i[0] for i in schedule()}|set(range(371,418))|set(range(1593,1636))):
+        animate(f,True)
+    scene.frame_set(1)
+    scene.render.resolution_x=1080
+    scene.render.resolution_y=1920
+    scene.render.resolution_percentage=100
+    scene.cycles.samples=16
+    scene.render.filepath='//frames/f'
+    bpy.ops.wm.save_as_mainfile(filepath=str(out/'scene.blend'),compress=True)
+    (out/'shots.json').write_text(json.dumps(dict(shots=shots,schedule=schedule()),indent=2))
+
+if 'SHARD' in os.environ:
+    index=int(os.environ['SHARD'])
+    count=int(os.environ['SHARDS'])
+    work=schedule()[index::count]
+    print('Render plan',work,flush=True)
+    for f,w,samples in work: frame(f,w,samples)
+    if index==0: source()
 

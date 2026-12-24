@@ -9,9 +9,13 @@ on:
 permissions:
   contents: read
 jobs:
-  preview:
+  cycles:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,15 +25,14 @@ jobs:
           python-version: "3.11"
       - name: Install Blender
         run: python -m pip install --disable-pip-version-check --quiet bpy==4.5.3
-      - name: Render the lamp and its filament
+      - name: Render animated scene in Blender Cycles
         env:
-          PROOF: "72,830"
-          W: "1080"
-          S: "9"
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
         run: python -u render/miniature.py
       - uses: actions/upload-artifact@v4
         with:
-          name: lamp-proof
+          name: miniature-${{ matrix.shard }}
           path: out/
           compression-level: 0
           if-no-files-found: error
