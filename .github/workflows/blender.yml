@@ -1,0 +1,40 @@
+name: Blender Cycles
+on:
+  push:
+    branches: [codex/blender-render]
+    paths:
+      - .github/workflows/blender.yml
+      - render/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Blender
+        run: python -m pip install --disable-pip-version-check --quiet bpy==4.5.3
+      - name: Render a test frame
+        run: |
+          python - <<'PY'
+          import bpy
+          s = bpy.context.scene
+          s.render.engine = 'CYCLES'
+          s.cycles.samples = 4
+          s.render.resolution_x, s.render.resolution_y = 270, 480
+          s.render.filepath = '//preview.png'
+          bpy.ops.render.render(write_still=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview
+          path: preview.png
+          if-no-files-found: error
+          retention-days: 1
